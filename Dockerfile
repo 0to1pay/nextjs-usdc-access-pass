@@ -5,7 +5,7 @@ RUN npm ci --no-audit --no-fund
 COPY app ./app
 COPY lib ./lib
 COPY scripts ./scripts
-COPY next.config.mjs ./
+COPY next.config.mjs proxy.js ./
 ARG NEXT_PUBLIC_BASE_PATH=""
 ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 ENV NEXT_TELEMETRY_DISABLED=1

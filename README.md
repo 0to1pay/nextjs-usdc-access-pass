@@ -12,7 +12,7 @@ This starter is for apps whose buyers already use a crypto wallet. The hosted be
 
 **Want a hosted buy button?** Create a product link in the merchant dashboard and paste it into your app. On this path your webhook handler verifies the webhook signature, handles the `grant_access` action and stores one grant per order for the paying wallet. Verify wallet ownership before unlocking a user account. This starter’s custom checkout uses its own `grant_plan` worker. [Create a hosted test payment link](https://0to1pay.com/guides/hosted-payment-links?lang=en) · [Test merchant’s purchase and fulfillment receipt](docs/hosted-payment-link-receipt.md)
 
-- **Explore without a wallet.** See how an order, a confirmed transfer, a signed webhook and an entitlement fit together. The linked receipt shows the on-chain transfer. [Official Next.js Quickstart](https://0to1pay.com/docs?lang=en#nextjs-quickstart) · [Integration guide](https://0to1pay.com/guides/nextjs-base-usdc?lang=en#completed-order) · [Public transfer receipt](https://base-sepolia.blockscout.com/tx/0xc68f0de5336ad234485529d939a4ac68242e00aaa013061c59189118df4500f5)
+- **Explore without a wallet.** See how an order, a confirmed transfer, a signed webhook and an entitlement fit together. The linked receipt shows the on-chain transfer. [Payment API quickstart](https://0to1pay.com/docs/quickstart?lang=en) · [Integration guide](https://0to1pay.com/guides/nextjs-base-usdc?lang=en#completed-order) · [Public transfer receipt](https://base-sepolia.blockscout.com/tx/0xc68f0de5336ad234485529d939a4ac68242e00aaa013061c59189118df4500f5)
 - **Try your own wallet.** Open the hosted checkout, pay with test USDC and open the members’ page. The public demo runs this example. [Try checkout](https://0to1pay.com/demo/base-usdc?lang=en)
 
 For a coding assistant, the [optional integration instructions](skills/0to1pay-access-pass/SKILL.md) cover both checkout paths and how to verify one grant after webhook redelivery.
@@ -59,6 +59,6 @@ The hosted beta uses test tokens and has zero real-money cost. The free Sandbox 
 
 ## Source and license
 
-The application and its lockfile come from the official public example ZIP with SHA-256 `75028009d3a73fc9925bde724eb36d56e9098baff7ae311d5b1111bf4fff5a78`. Both 0to1pay SDKs are pinned to `3.1.2`, Next.js to `16.4.6`, React and React DOM to `19.3.1`, pg to `8.23.1`, and viem to `2.58.0`. To check the receipt matching rules locally, run `node --test test/transfer-receipt.test.mjs`. [Official source archive](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [Dependency manifest](package.json)
+The application and its lockfile come from the official public example ZIP with SHA-256 `8b7e17f5492ba006745e73cea1d7f57119f4fedf314eaedb51d26940e0b425a6`. Both 0to1pay SDKs are pinned to `3.1.2`, Next.js to `16.4.6`, React and React DOM to `19.3.1`, pg to `8.23.1`, and viem to `2.58.0`. Run `node --test test/*.test.mjs` to check receipt matching and the localized checkout. [Official source archive](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [Dependency manifest](package.json)
 
 Application code is distributed under the MIT license. The bundled DM Sans font uses the SIL Open Font License. [Application license](LICENSE) · [Font license](app/fonts/DM-Sans-LICENSE.txt)

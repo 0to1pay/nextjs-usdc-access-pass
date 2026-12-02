@@ -8,7 +8,7 @@
 
 **내 앱에 구매 버튼만 붙이려면** 대시보드에서 상품 링크를 만들어 버튼에 연결하세요. 이 경로에서는 가맹점이 웹훅 서명을 검증한 뒤 `grant_access` 요청에 따라 결제한 지갑에 주문당 이용권 하나를 기록합니다. 회원 계정에서 이용권을 열 때는 지갑 소유를 확인하세요. 아래 Next.js 예제는 주문과 견적을 직접 만들고 자체 `grant_plan` 워커로 지급합니다. [호스팅 테스트 결제 링크 만들기](https://0to1pay.com/guides/hosted-payment-links?lang=ko) · [가맹점의 결제·이용권 검증 기록](docs/hosted-payment-link-receipt.md)
 
-- **지갑 없이 살펴보기.** 주문 생성, 온체인 확정, 서명 웹훅, 이용권 지급의 흐름과 실제 Base Sepolia 송금 영수증을 확인하세요. [공식 Next.js 빠른 시작](https://0to1pay.com/docs?lang=ko#nextjs-quickstart) · [연동 가이드](https://0to1pay.com/guides/nextjs-base-usdc?lang=ko#completed-order) · [공개 송금 영수증](https://base-sepolia.blockscout.com/tx/0xc68f0de5336ad234485529d939a4ac68242e00aaa013061c59189118df4500f5)
+- **지갑 없이 살펴보기.** 주문 생성, 온체인 확정, 서명 웹훅, 이용권 지급의 흐름과 실제 Base Sepolia 송금 영수증을 확인하세요. [결제 API 빠른 시작](https://0to1pay.com/docs/quickstart?lang=ko) · [연동 가이드](https://0to1pay.com/guides/nextjs-base-usdc?lang=ko#completed-order) · [공개 송금 영수증](https://base-sepolia.blockscout.com/tx/0xc68f0de5336ad234485529d939a4ac68242e00aaa013061c59189118df4500f5)
 - **내 지갑으로 결제하기.** 같은 코드를 실행 중인 데모에서 테스트 USDC를 보내고 회원 콘텐츠를 열 수 있습니다. [체크아웃 체험](https://0to1pay.com/demo/base-usdc?lang=ko)
 
 코딩 도우미와 연동할 때는 결제 경로를 고르고 웹훅 재전달 후 이용권 한 개를 확인하는 [선택형 연동 지침](skills/0to1pay-access-pass/SKILL.md)을 참고하세요.
@@ -55,6 +55,6 @@ Node.js 22.20 이상, 쓰기 가능한 PostgreSQL, 웹훅 원문을 전달할 �
 
 ## 소스와 라이선스
 
-앱과 잠금 파일은 공식 공개 ZIP과 같습니다. 두 0to1pay SDK는 `3.1.2`, Next.js는 `16.4.6`, React와 React DOM은 `19.3.1`, pg는 `8.23.1`, viem은 `2.58.0`으로 고정했습니다. 송금 영수증 판별은 `node --test test/transfer-receipt.test.mjs`로 확인할 수 있습니다. [공식 소스 ZIP](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [원본 SHA-256](README.md#source-and-license) · [의존성 목록](package.json)
+앱과 잠금 파일은 공식 공개 ZIP과 같습니다. 두 0to1pay SDK는 `3.1.2`, Next.js는 `16.4.6`, React와 React DOM은 `19.3.1`, pg는 `8.23.1`, viem은 `2.58.0`으로 고정했습니다. 영수증 판별과 결제 화면의 언어 처리는 `node --test test/*.test.mjs`로 확인할 수 있습니다. [공식 소스 ZIP](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [원본 SHA-256](README.md#source-and-license) · [의존성 목록](package.json)
 
 앱 코드는 MIT, 포함된 DM Sans 글꼴은 SIL Open Font License를 적용합니다. [앱 라이선스](LICENSE) · [글꼴 라이선스](app/fonts/DM-Sans-LICENSE.txt)

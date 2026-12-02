@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AMOUNT, CHAIN, TOKEN, transferRecipient } from '../lib/transfer-receipt.mjs';
 
+import { bindThemeToggle, languageNames, normalizeLanguage, publicDemoLinks } from './appearance.js';
 import { checkoutCopy } from './checkout-copy.js';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
+const chainExplorer = 'https://base-sepolia.blockscout.com';
 const lastOrderKey = '0to1pay:base-pass:last-order:' + BASE_PATH;
 const addressPattern = /^0x[0-9a-f]{40}$/i;
 const hashPattern = /^0x[0-9a-f]{64}$/i;
@@ -37,7 +39,7 @@ async function connect() {
       if (error.code !== 4902) throw error;
       await wallet.request({method:'wallet_addEthereumChain',params:[{
         chainId:CHAIN,chainName:'Base Sepolia',nativeCurrency:{name:'Ether',symbol:'ETH',decimals:18},
-        rpcUrls:['https://sepolia.base.org'],blockExplorerUrls:['https://sepolia.basescan.org'],
+        rpcUrls:['https://sepolia.base.org'],blockExplorerUrls:[chainExplorer],
       }]});
       await selectBase();
     }
@@ -133,7 +135,7 @@ function Detail({label,value,t,onMessage,interactive}) {
 
 export default function PassCheckout({lang:initialLang = 'en',initialOrder = null,initialNow = null,sessionReady = false}) {
   const [lang,setLang] = useState(initialLang);
-  const [dark,setDark] = useState(false);
+  const themeButton = useRef(null);
   const [interactive,setInteractive] = useState(false);
   const t = checkoutCopy[lang];
   const [order,setOrder] = useState(initialOrder);
@@ -147,6 +149,7 @@ export default function PassCheckout({lang:initialLang = 'en',initialOrder = nul
   const initialized = useRef(sessionReady), initialRequest = useRef(null);
   const lock = useRef(false), revision = useRef(0), recent = useRef(null), heading = useRef(null), details = useRef(null);
   const langQuery = '?lang=' + lang;
+  const links = publicDemoLinks(lang);
   const hasOrder = Boolean(order?.payment_id);
   const pending = order?.submitted && !order.entitled && !order.revoked;
   const reserved = Boolean(order?.broadcast_reserved || order?.transaction_id);
@@ -180,39 +183,29 @@ export default function PassCheckout({lang:initialLang = 'en',initialOrder = nul
 
   useEffect(() => {
     const explicit = new URLSearchParams(location.search).get('lang');
-    const colors = matchMedia('(prefers-color-scheme: dark)');
-    const syncTheme = () => setDark((document.documentElement.dataset.theme || (colors.matches ? 'dark' : 'light')) === 'dark');
     try {
-      if (explicit === 'ko' || explicit === 'en') localStorage.setItem('0to1pay.language', explicit);
+      if (normalizeLanguage(explicit)) localStorage.setItem('0to1pay.language', normalizeLanguage(explicit));
     } catch { /* Browser storage is optional. */ }
-    syncTheme();
     setInteractive(true);
-    colors.addEventListener('change', syncTheme);
-    return () => colors.removeEventListener('change', syncTheme);
   }, []);
+
+  useEffect(() => bindThemeToggle(themeButton.current), [lang]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title = checkoutCopy[lang].title + ' · 0to1pay';
   }, [lang]);
 
-  function changeLanguage(event) {
+  function changeLanguage(event, next) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const next = lang === 'en' ? 'ko' : 'en';
+    event.currentTarget.closest('details').open = false;
     const url = new URL(location.href);
     url.searchParams.set('lang', next);
     history.replaceState(history.state, '', url);
     try { localStorage.setItem('0to1pay.language', next); } catch { /* Private browsing. */ }
     setNotice('');
     setLang(next);
-  }
-
-  function changeTheme() {
-    const next = dark ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('0to1pay.theme', next); } catch { /* Private browsing. */ }
-    setDark(next === 'dark');
   }
 
   useEffect(() => {
@@ -367,23 +360,27 @@ export default function PassCheckout({lang:initialLang = 'en',initialOrder = nul
     onClick={() => run(name,action)}>{label}</button>;
   const changeMode = value => { setRestore(value); setNotice(''); };
   return <div lang={lang}>
+    <a className="site-skip" href="#content">{t.skip}</a>
     <header className="site-header"><nav className="site-bar" aria-label={t.nav}>
-      <a className="wordmark" href={'https://0to1pay.com/'+langQuery}><span className="wordmark-glyph" aria-hidden="true"/>0to1pay</a>
+      <a className="wordmark" href={links.home} rel="noreferrer"><span className="wordmark-glyph" aria-hidden="true"/>0to1pay</a>
       <div className="site-links">
-        <a href={'https://0to1pay.com/docs'+langQuery+'#nextjs-quickstart'}>{t.docs}</a>
-        <a lang={lang==='en'?'ko':'en'} title={t.switchLanguage} onClick={changeLanguage}
-          href={(BASE_PATH || '/')+'?lang='+(lang==='en'?'ko':'en')}>{t.language}</a>
-        <button className="theme-toggle" type="button" disabled={!interactive} onClick={changeTheme} aria-label={dark?t.lightMode:t.darkMode}
-          title={dark?t.lightMode:t.darkMode}><span aria-hidden="true">{dark?'☼':'◐'}</span></button>
+        <a href={links.quickstart} rel="noreferrer">{t.docs}</a>
+        <details className="language-menu"><summary aria-label={t.switchLanguage}>{languageNames[lang]}</summary>
+          <div>{Object.entries(languageNames).map(([code, name]) => <a key={code} lang={code} hrefLang={code}
+            href={(BASE_PATH || '/')+'?lang='+code} aria-current={code === lang ? 'true' : undefined}
+            onClick={event => changeLanguage(event, code)}>{name}</a>)}</div>
+        </details>
+        <button className="theme-toggle" type="button" ref={themeButton} hidden data-light-label={t.lightMode}
+          data-dark-label={t.darkMode}><span aria-hidden="true"/></button>
       </div>
     </nav></header>
-    <main className="checkout">
+    <main id="content" tabIndex="-1" className="checkout">
     <header className="summary"><p className="network">{t.network}</p><h1>{t.title}</h1><p className="price">{t.price}</p><p>{t.gas}</p></header>
     <div className="checkout-actions">
     {stage !== 'granted' && <noscript><p className="panel">{t.enableJs}</p></noscript>}
     <section className="panel" aria-labelledby="stage">
       <h2 id="stage" tabIndex="-1" ref={heading}>{title}</h2>{help && <p>{help}</p>}
-      {stage === 'entry' && <><button className="secondary recovery" type="button" disabled={busy} onClick={() => changeMode(true)}>{t.already}</button>{button(t.open,open,'open')}</>}
+      {stage === 'entry' && <>{button(t.open,open,'open')}<button className="secondary" type="button" disabled={busy} onClick={() => changeMode(true)}>{t.already}</button></>}
       {stage === 'restore' && <><form onSubmit={e => {e.preventDefault(); run('restore',restoreBrowser);}}>
         <label htmlFor="reference">{t.reference}</label><input id="reference" value={reference} autoComplete="off" spellCheck={false}
           onChange={e => setReference(e.target.value)} required /><p className="hint">{t.refHelp}</p>
@@ -409,7 +406,7 @@ export default function PassCheckout({lang:initialLang = 'en',initialOrder = nul
       <Detail label={t.order} value={order.order_ref} t={t} interactive={interactive} onMessage={setNotice}/><Detail label={t.payment} value={order.payment_id} t={t} interactive={interactive} onMessage={setNotice}/>
       {!['authorize','send'].includes(stage) && <Detail label={t.recipient} value={order.recipient} t={t} interactive={interactive} onMessage={setNotice}/>}
       {hashPattern.test(tx) && <Detail label={t.txHash} value={tx} t={t} interactive={interactive} onMessage={setNotice}/>}</dl></details>}
-    {hasOrder && hashPattern.test(tx) && <footer><a href={'https://sepolia.basescan.org/tx/'+tx.toLowerCase()} target="_blank" rel="noopener noreferrer">{t.explorer}</a></footer>}
+    {hasOrder && hashPattern.test(tx) && <footer><a href={chainExplorer+'/tx/'+tx.toLowerCase()} target="_blank" rel="noopener noreferrer">{t.explorer}</a></footer>}
     </div></main>
   </div>;
 }
