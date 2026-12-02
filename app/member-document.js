@@ -83,7 +83,7 @@ export async function memberDocument(lang, entitled) {
 <header class="site-header"><nav class="site-bar" aria-label="${t.nav}">
 <a class="wordmark" href="${links.home}" rel="noreferrer"><span class="wordmark-glyph" aria-hidden="true"></span>0to1pay</a>
 <div class="site-links"><a href="${links.quickstart}" rel="noreferrer">${nav.docs}</a>
-<details class="language-menu"><summary aria-label="${t.switchLanguage}">${languageNames[lang]}</summary><div>
+<details class="language-menu"><summary aria-label="${languageNames[lang]} · ${t.switchLanguage}">${languageNames[lang]}</summary><div>
 ${Object.entries(languageNames).map(([code, name]) => `<a lang="${code}" hreflang="${code}" href="?view=page&amp;lang=${code}"${code === lang ? ' aria-current="true"' : ''}>${name}</a>`).join('')}
 </div></details><button class="theme-toggle" type="button" hidden data-light-label="${nav.lightMode}" data-dark-label="${nav.darkMode}"><span aria-hidden="true"></span></button></div>
 </nav></header>

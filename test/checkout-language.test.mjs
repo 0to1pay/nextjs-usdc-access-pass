@@ -29,6 +29,9 @@ test('member page, locked response and downloadable text preserve locale', async
       assert.ok(html.includes('href="../?lang=' + lang + '"'));
       assert.ok(html.includes('href="#content">' + checkoutCopy[lang].skip));
       assert.ok(html.includes('id="content"'));
+      const summary = html.match(/<summary aria-label="([^"]+)">([^<]+)<\/summary>/);
+      assert.equal(summary?.[2], languageNames[lang]);
+      assert.ok(summary[1].startsWith(summary[2] + ' · '));
       assert.ok(html.includes('href="https://0to1pay.com/?lang=' + lang + '" rel="noreferrer"'));
       assert.ok(html.includes('href="https://0to1pay.com/docs/quickstart?lang=' + lang + '" rel="noreferrer"'));
       assert.ok(html.includes('<meta name="referrer" content="no-referrer">'));

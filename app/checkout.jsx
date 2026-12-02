@@ -365,7 +365,7 @@ export default function PassCheckout({lang:initialLang = 'en',initialOrder = nul
       <a className="wordmark" href={links.home} rel="noreferrer"><span className="wordmark-glyph" aria-hidden="true"/>0to1pay</a>
       <div className="site-links">
         <a href={links.quickstart} rel="noreferrer">{t.docs}</a>
-        <details className="language-menu"><summary aria-label={t.switchLanguage}>{languageNames[lang]}</summary>
+        <details className="language-menu"><summary aria-label={languageNames[lang] + ' · ' + t.switchLanguage}>{languageNames[lang]}</summary>
           <div>{Object.entries(languageNames).map(([code, name]) => <a key={code} lang={code} hrefLang={code}
             href={(BASE_PATH || '/')+'?lang='+code} aria-current={code === lang ? 'true' : undefined}
             onClick={event => changeLanguage(event, code)}>{name}</a>)}</div>
