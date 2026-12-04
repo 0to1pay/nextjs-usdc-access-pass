@@ -57,6 +57,6 @@ Node.js 22.20 이상, 쓰기 가능한 PostgreSQL, 웹훅 원문을 전달할 �
 
 ## 소스와 라이선스
 
-앱과 잠금 파일은 공식 공개 ZIP과 같습니다. 두 0to1pay SDK는 `3.1.2`, Next.js는 `16.4.6`, React와 React DOM은 `19.3.1`, pg는 `8.23.1`, viem은 `2.58.0`으로 고정했습니다. 영수증 판별과 결제 화면의 언어 처리는 `node --test test/*.test.mjs`로 확인할 수 있습니다. [공식 소스 ZIP](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [원본 SHA-256](README.md#source-and-license) · [의존성 목록](package.json)
+테스트 앱의 초기 출처와 SHA-256은 영문 문서에 기록했습니다. 두 0to1pay SDK는 `3.1.2`, Next.js는 `16.4.6`, React와 React DOM은 `19.3.1`, pg는 `8.23.1`, viem은 `2.58.0`으로 고정했습니다. 현재 잠금 파일은 viem의 WebSocket 의존성으로 `ws@8.23.0`을 사용합니다. 영수증 판별과 결제 화면의 언어 처리는 `node --test test/*.test.mjs`로 확인할 수 있습니다. [웹사이트 다운로드](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [원본 SHA-256](README.md#source-and-license) · [의존성 목록](package.json)
 
 앱 코드는 MIT, 포함된 DM Sans 글꼴은 SIL Open Font License를 적용합니다. [앱 라이선스](LICENSE) · [글꼴 라이선스](app/fonts/DM-Sans-LICENSE.txt)

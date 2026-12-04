@@ -61,6 +61,6 @@ The hosted beta uses test tokens and has zero real-money cost. The free Sandbox 
 
 ## Source and license
 
-The application and its lockfile come from the official public example ZIP with SHA-256 `52a32549cb02e6e4a3c449e234386ab15a778b8ec4cc58cfda47ffa3d60292e4`. Both 0to1pay SDKs are pinned to `3.1.2`, Next.js to `16.4.6`, React and React DOM to `19.3.1`, pg to `8.23.1`, and viem to `2.58.0`. Run `node --test test/*.test.mjs` to check receipt matching and the localized checkout. [Official source archive](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [Dependency manifest](package.json)
+The test application originated in the public example ZIP with SHA-256 `52a32549cb02e6e4a3c449e234386ab15a778b8ec4cc58cfda47ffa3d60292e4`. Both 0to1pay SDKs are pinned to `3.1.2`, Next.js to `16.4.6`, React and React DOM to `19.3.1`, pg to `8.23.1`, and viem to `2.58.0`. The current lockfile resolves viem’s WebSocket dependency to `ws@8.23.0`. Run `node --test test/*.test.mjs` to check receipt matching and the localized checkout. [Website download](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [Dependency manifest](package.json)
 
 Application code is distributed under the MIT license. The bundled DM Sans font uses the SIL Open Font License. [Application license](LICENSE) · [Font license](app/fonts/DM-Sans-LICENSE.txt)
