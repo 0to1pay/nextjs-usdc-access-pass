@@ -13,6 +13,8 @@
 
 코딩 도우미와 연동할 때는 결제 경로를 고르고 웹훅 재전달 후 이용권 한 개를 확인하는 [선택형 연동 지침](skills/0to1pay-access-pass/SKILL.md)을 참고하세요.
 
+같은 가맹점 앱에서 재사용 링크나 주문별 체크아웃으로 Base 테스트와 실결제를 받으려면 [호스팅 이용권 예제](examples/hosted-access-pass/README.ko.md)를 사용하세요.
+
 ## 내 서비스에서 실행하기
 
 Node.js 22.20 이상, 쓰기 가능한 PostgreSQL, 웹훅 원문을 전달할 공개 HTTPS 주소, 실행 상태를 유지할 워커가 필요합니다. 구매자 지갑에는 0.01 테스트 USDC와 가스용 Base Sepolia ETH를 준비하세요. 체인 ID는 `84532`, USDC 컨트랙트 주소는 `0x036CbD53842c5426634e7929541eC2318f3dCF7e`입니다.

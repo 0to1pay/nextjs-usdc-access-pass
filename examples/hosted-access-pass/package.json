@@ -9,8 +9,8 @@
     "test": "node --test test.mjs"
   },
   "dependencies": {
-    "@0to1pay/fulfillment-sdk": "3.1.7",
-    "@0to1pay/server-sdk": "3.1.7",
+    "@0to1pay/fulfillment-sdk": "3.3.0",
+    "@0to1pay/server-sdk": "3.3.0",
     "pg": "8.23.1"
   }
 }

@@ -3,8 +3,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { canonicalJson, sha256, signWebhook } from '@0to1pay/fulfillment-sdk';
+import { ZeroToOnePayClient } from '@0to1pay/server-sdk';
 import pg from 'pg';
 import { createHostedPass, initializeHostedPass } from './merchant.mjs';
+import { createOrderPass, initializeOrderPass } from './order.mjs';
 
 const scope = { merchant_id: randomUUID(), project_id: randomUUID(), environment: 'test' };
 const network = 'eip155:84532';
@@ -29,8 +31,9 @@ function grant(changes = {}) {
 }
 
 function event(command) {
+  const {merchant_id, project_id, environment} = command;
   return {
-    ...scope, schema_type: 'stablepay.event.v1', event_id: randomUUID(), type: 'fulfillment.requested',
+    merchant_id, project_id, environment, schema_type: 'stablepay.event.v1', event_id: randomUUID(), type: 'fulfillment.requested',
     occurred_at: command.created_at, resource_id: command.command_id, resource_version: command.desired_version,
     data: { kind: 'fulfillment_command', command },
   };
@@ -192,4 +195,157 @@ test('hosted access uses signed commands and the merchant-authenticated wallet',
     assert.equal((await access(otherSession)).status, 403);
     assert.equal(await rowCount('hosted_access_grants'), 1);
   });
+  await t.test('live worker and signed deliveries are scoped while sharing the database', async () => {
+    // Recreate the legacy constraint on a table containing a completed test order.
+    await pool.query(`ALTER TABLE hosted_access_grants DROP CONSTRAINT hosted_access_grants_environment_valid,
+      ADD CONSTRAINT hosted_access_grants_environment_check CHECK (environment='test')`);
+    await initializeHostedPass(pool);
+    assert.equal((await access(buyerSession)).status, 200);
+    const liveClient = platform();
+    const live = createHostedPass({
+      ...config, pool, scope:{...scope, environment:'live'}, client:liveClient,
+      async getVerifiedWallet(request) {
+        const address = sessions.get(request.headers.get('cookie'));
+        return address ? {network_id:'eip155:8453', address} : null;
+      },
+    });
+    const livePurchase = grant({
+      environment:'live', order_ref:purchase.order_ref, target_ref:'wallet:eip155:8453:' + buyer,
+    });
+    const message = event(livePurchase);
+    const body = Buffer.from(canonicalJson(message));
+    const liveDelivery = () => live.webhook(new Request('http://localhost/live-events', {
+      method:'POST',
+      headers:signWebhook(body, message.event_id, randomUUID(), Math.floor(Date.now()/1000), keyId, secret),
+      body,
+    }));
+    assert.equal((await post(message)).status, 403);
+    const first = await liveDelivery();
+    assert.equal(first.status, 200);
+    assert.equal((await first.json()).duplicate, false);
+    assert.deepEqual(await service.worker.tick(), {command:false, receipt:false});
+    assert.deepEqual(await live.worker.tick(), {command:true, receipt:true});
+    assert.deepEqual(liveClient.claims, [livePurchase.command_id]);
+    assert.equal((await access(buyerSession, live)).status, 200);
+    assert.equal((await access(otherSession, live)).status, 403);
+    assert.equal((await (await liveDelivery()).json()).duplicate, true);
+    assert.deepEqual(await live.worker.tick(), {command:false, receipt:false});
+    assert.equal(await rowCount('hosted_access_grants'), 2);
+  });
+});
+
+
+test('one merchant handles the same reference in test and live and records each access pass once', async t => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, 'Provide a disposable PostgreSQL DATABASE_URL for this test');
+  const schema = 'order_pass_' + randomBytes(12).toString('hex');
+  const admin = new pg.Pool({ connectionString });
+  await admin.query('CREATE SCHEMA ' + schema);
+  const pool = new pg.Pool({ connectionString, options: '-c search_path=' + schema });
+  t.after(async () => {
+    await pool.end();
+    await admin.query('DROP SCHEMA ' + schema + ' CASCADE');
+    await admin.end();
+  });
+  await initializeOrderPass(pool);
+  const before = new Date().toISOString();
+  const reference = randomUUID();
+  const memberId = randomUUID();
+  const checkoutOrigin = 'https://0to1pay.com';
+
+  function checkout(environment, network_id, amountAtomic) {
+    const payment_id = randomUUID(), session_id = randomUUID(), signingKey = randomBytes(32);
+    const tenant = {...scope, environment};
+    const checkout_url = checkoutOrigin + '/pay/' + session_id;
+    const payment = {
+      ...tenant, payment_id, order_ref:reference, order_revision:1, customer_ref:'hosted:' + session_id,
+      price:{asset:'stable:USDC', scale:6, amount_atomic:amountAtomic}, allowed_connections:[randomUUID()],
+      policy_ref:'digital_goods_standard_v1', lifecycle:'open', funding_status:'unfunded',
+      verification:{status:'pending', basis:null, binding:'unbound', assurance:{kind:'none', reversible:true},
+        checked_at:null, reason_codes:['AWAITING_PAYMENT']},
+      decision:{id:randomUUID(), version:1, status:'awaiting', reason_codes:['AWAITING_PAYMENT'],
+        policy_ref:'digital_goods_standard_v1', observed_at:before, evidence_ids:[]},
+      fulfillment:{command_id:null, delivery_status:'pending', execution_status:'pending'},
+      fulfillment_spec:{mode:'payment_only'},
+      adjustments:[], expires_at:new Date(Date.now()+1800000).toISOString(), created_at:before, updated_at:before,
+      resource_version:1,
+    };
+    let calls = 0;
+    const apiKey = 'sp_' + environment + '_fixture';
+    const client = new ZeroToOnePayClient({
+      origin:'http://127.0.0.1',
+      apiKey,
+      async fetch(url, init) {
+        assert.equal(init.headers.authorization, 'Bearer ' + apiKey);
+        if (url.pathname === '/v1/checkout-sessions') {
+          calls++;
+          assert.equal(init.method.toUpperCase(), 'POST');
+          assert.deepEqual(JSON.parse(init.body), {
+            order_ref:reference, title:'Course pass', network_id, amount_atomic:amountAtomic,
+            locale:'zh-Hant',
+            ...(environment === 'live' && {asset:'stable:USDC'}),
+          });
+          assert.equal(init.headers['idempotency-key'], 'access-pass:' + reference);
+          return Response.json({payment_id, session_id, order_ref:reference, expires_at:payment.expires_at, checkout_url}, {status:201});
+        }
+        assert.equal(init.method.toUpperCase(), 'GET');
+        assert.equal(url.pathname, '/v1/payments/' + payment_id);
+        return Response.json(payment);
+      },
+    });
+    const service = createOrderPass({
+      pool, scope:tenant, client, checkoutOrigin, title:'Course pass', amountAtomic,
+      keyId, secret:signingKey,
+    });
+    const args = {reference, memberId, locale:'zh-Hant'};
+    return {
+      start:() => service.start(args), access:() => service.access(args),
+      accessAsOther:() => service.access({...args, memberId:randomUUID()}),
+      startAsOther:() => service.start({...args, memberId:randomUUID()}),
+      successfulUrl:checkout_url, payment, callCount:() => calls,
+      confirm() {
+        payment.funding_status = 'funded';
+        payment.verification = {status:'valid', basis:'canonical_chain', binding:'bound',
+          assurance:{kind:'chain_finalized', reversible:false}, checked_at:before, reason_codes:['CHAIN_FINALITY_CONFIRMED']};
+        payment.decision = {...payment.decision, status:'eligible', version:2};
+        payment.resource_version = 2;
+        const message = {
+          ...tenant, schema_type:'stablepay.event.v1', event_id:randomUUID(), type:'payment.decision_changed',
+          occurred_at:before, resource_id:payment_id, resource_version:2,
+          data:{kind:'payment_snapshot', payment},
+        };
+        return async () => {
+          const body = Buffer.from(canonicalJson(message));
+          const headers = signWebhook(body, message.event_id, randomUUID(), Math.floor(Date.now()/1000), keyId, signingKey);
+          return service.webhook(new Request('http://localhost/events', {method:'POST', headers, body}));
+        };
+      },
+    };
+  }
+
+  const sandbox = checkout('test', 'eip155:84532', '10000');
+  const live = checkout('live', 'eip155:8453', '2500000');
+  const opened = await Promise.all([sandbox.start(), live.start()]);
+  assert.deepEqual(opened, [sandbox, live].map(service => ({status:200, checkout_url:service.successfulUrl})));
+  assert.deepEqual(await live.start(), opened[1]);
+  assert.equal(live.callCount(), 1);
+  assert.deepEqual(await sandbox.accessAsOther(), {status:404});
+  assert.deepEqual(await live.startAsOther(), {status:404});
+
+  const replay = sandbox.confirm();
+  const [first, duplicate] = await Promise.all([replay(), replay()]);
+  assert.deepEqual([first.status, duplicate.status], [204,204]);
+  assert.deepEqual(await sandbox.access(), {status:200, active:true});
+  assert.deepEqual(await live.access(), {status:200, active:false});
+  const premature = live.confirm();
+  live.payment.environment = 'test';
+  assert.equal((await premature()).status, 503);
+  live.payment.environment = 'live';
+  assert.equal((await premature()).status, 204);
+  assert.deepEqual(await live.access(), {status:200, active:true});
+  const seen = await pool.query('SELECT environment,granted_at FROM access_pass_orders ORDER BY environment');
+  assert.equal(seen.rowCount, 2);
+  assert.ok(seen.rows.every(row => row.granted_at instanceof Date));
+  assert.equal((await premature()).status, 204);
+  assert.deepEqual((await pool.query('SELECT environment,granted_at FROM access_pass_orders ORDER BY environment')).rows, seen.rows);
 });

@@ -1,7 +1,7 @@
 import { DeliveryError, FulfillmentInbox, FulfillmentWorker, migrateFulfillmentInbox, sameScope, verifyDelivery } from '@0to1pay/fulfillment-sdk';
 
-const network = 'eip155:84532';
-const targetPattern = /^wallet:eip155:84532:(0x[0-9a-f]{40})$/;
+export const baseUsdcNetworks = Object.freeze({test: 'eip155:84532', live: 'eip155:8453'});
+const addressPattern = /^0x[0-9a-f]{40}$/;
 const zeroAddress = '0x' + '0'.repeat(40);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const maxBodyBytes = 1024 * 1024;
@@ -12,7 +12,8 @@ export async function initializeHostedPass(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS hosted_access_grants (
       merchant_id uuid NOT NULL, project_id uuid NOT NULL,
-      environment text NOT NULL CHECK (environment = 'test'),
+      environment text NOT NULL CONSTRAINT hosted_access_grants_environment_valid
+        CHECK (environment IN ('test', 'live')),
       link_id uuid NOT NULL, product_ref text NOT NULL,
       order_ref uuid NOT NULL, payment_id uuid NOT NULL, grant_key uuid NOT NULL,
       payer_address text NOT NULL CHECK (payer_address ~ '^0x[0-9a-f]{40}$'),
@@ -21,12 +22,22 @@ export async function initializeHostedPass(pool) {
       UNIQUE (merchant_id, project_id, environment, grant_key),
       UNIQUE (merchant_id, project_id, environment, payment_id)
     );
+    DO $migration$ BEGIN
+      IF EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conrelid='hosted_access_grants'::regclass
+          AND conname='hosted_access_grants_environment_check'
+      ) THEN
+        ALTER TABLE hosted_access_grants ADD CONSTRAINT hosted_access_grants_environment_valid
+          CHECK (environment IN ('test', 'live'));
+        ALTER TABLE hosted_access_grants DROP CONSTRAINT hosted_access_grants_environment_check;
+      END IF;
+    END $migration$;
     CREATE INDEX IF NOT EXISTS hosted_access_by_payer
     ON hosted_access_grants (merchant_id, project_id, environment, link_id, product_ref, payer_address) WHERE active
   `);
 }
 
-async function rawBody(request) {
+export async function rawBody(request) {
   if (!request.body || Number(request.headers.get('content-length')) > maxBodyBytes) {
     throw new DeliveryError(413, 'INVALID_DELIVERY_SIZE');
   }
@@ -41,10 +52,11 @@ async function rawBody(request) {
 }
 
 export function createHostedPass({pool, client, scope, keyId, secret, linkId, productRef, getVerifiedWallet}) {
-  if (scope?.environment !== 'test' || !uuid.test(scope.merchant_id) || !uuid.test(scope.project_id) ||
+  const network = Object.hasOwn(baseUsdcNetworks, scope?.environment) && baseUsdcNetworks[scope.environment];
+  if (!network || !uuid.test(scope.merchant_id) || !uuid.test(scope.project_id) ||
       !uuid.test(linkId) || !/^[A-Za-z0-9._-]{1,64}$/.test(productRef ?? '') || !keyId ||
       !Buffer.isBuffer(secret) || secret.length < 32 || typeof getVerifiedWallet !== 'function') {
-    throw new Error('Set the test project, hosted link, product, signing key and verified wallet adapter.');
+    throw new Error('Set the project scope, hosted link, product, signing key and verified wallet adapter.');
   }
   const tenant = [scope.merchant_id, scope.project_id, scope.environment];
   const options = {scope, keys:new Map([[keyId, {secret}]]), maxBodyBytes};
@@ -55,8 +67,10 @@ export function createHostedPass({pool, client, scope, keyId, secret, linkId, pr
         command.action !== 'grant_access' || command.action_ref !== productRef ||
         command.payload?.product_ref !== productRef || command.payload.link_id !== linkId ||
         Object.keys(command.payload).length !== 2 || !uuid.test(command.order_ref)) return null;
-    const address = targetPattern.exec(command.target_ref)?.[1];
-    return address && address !== zeroAddress ? address : null;
+    const walletPrefix = 'wallet:' + network + ':';
+    if (!command.target_ref.startsWith(walletPrefix)) return null;
+    const address = command.target_ref.slice(walletPrefix.length);
+    return addressPattern.test(address) && address !== zeroAddress ? address : null;
   }
 
   async function apply(tx, command) {
@@ -110,6 +124,6 @@ export function createHostedPass({pool, client, scope, keyId, secret, linkId, pr
     return Response.json({active:true, product_ref:productRef}, {headers:readHeaders});
   }
 
-  const worker = new FulfillmentWorker({pool, client, apply, renewExpiredTransactionalClaims:true});
+  const worker = new FulfillmentWorker({pool, client, scope, apply, renewExpiredTransactionalClaims:true});
   return {webhook, access, worker};
 }

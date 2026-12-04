@@ -17,6 +17,8 @@ This starter is for apps whose buyers already use a crypto wallet. The hosted be
 
 For a coding assistant, the [optional integration instructions](skills/0to1pay-access-pass/SKILL.md) cover both checkout paths and how to verify one grant after webhook redelivery.
 
+Use the [hosted pass example](examples/hosted-access-pass/README.md) for concurrent test and live Base USDC sales, either with a reusable link or an order-specific checkout.
+
 ## Run your own checkout
 
 You need Node.js 22.20 or later, a writable PostgreSQL database, a public HTTPS endpoint that forwards the raw webhook request, and a separate worker process. The buyer needs a Base Sepolia wallet with 0.01 test USDC and test ETH for gas. The example uses chain ID `84532` and USDC contract `0x036CbD53842c5426634e7929541eC2318f3dCF7e`.
