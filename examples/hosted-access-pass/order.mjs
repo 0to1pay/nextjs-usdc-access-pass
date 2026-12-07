@@ -46,9 +46,10 @@ export function createOrderPass({pool, client, scope, checkoutOrigin, title, amo
       ...(locales.has(locale) && {locale}),
     };
     const key = [...tenant, reference];
-    await pool.query(`INSERT INTO access_pass_orders (${scopeColumns}, member_id, checkout_request)
-      VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (${scopeColumns}) DO NOTHING`, [...key, memberId, request]);
-    const order = await get(reference);
+    const inserted = await pool.query(`INSERT INTO access_pass_orders (${scopeColumns}, member_id, checkout_request)
+      VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (${scopeColumns}) DO NOTHING
+      RETURNING member_id, checkout_request, checkout_url`, [...key, memberId, request]);
+    const order = inserted.rows[0] ?? await get(reference);
     if (order.member_id !== memberId) return {status:404};
     if (order.checkout_url) return {status:200, checkout_url:order.checkout_url};
 
