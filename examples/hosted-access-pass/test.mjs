@@ -7,6 +7,8 @@ import { ZeroToOnePayClient } from '@0to1pay/server-sdk';
 import pg from 'pg';
 import { createHostedPass, initializeHostedPass } from './merchant.mjs';
 import { createOrderPass, initializeOrderPass } from './order.mjs';
+import { checkoutRail, walletAddress } from './rails.mjs';
+
 
 const scope = { merchant_id: randomUUID(), project_id: randomUUID(), environment: 'test' };
 const network = 'eip155:84532';
@@ -198,7 +200,9 @@ test('hosted access uses signed commands and the merchant-authenticated wallet',
   await t.test('live worker and signed deliveries are scoped while sharing the database', async () => {
     // Recreate the legacy constraint on a table containing a completed test order.
     await pool.query(`ALTER TABLE hosted_access_grants DROP CONSTRAINT hosted_access_grants_environment_valid,
-      ADD CONSTRAINT hosted_access_grants_environment_check CHECK (environment='test')`);
+      ADD CONSTRAINT hosted_access_grants_environment_check CHECK (environment='test'),
+      DROP CONSTRAINT hosted_access_grants_payer_format,
+      ADD CONSTRAINT hosted_access_grants_payer_address_check CHECK (payer_address ~ '^0x[0-9a-f]{40}$')`);
     await initializeHostedPass(pool);
     assert.equal((await access(buyerSession)).status, 200);
     const liveClient = platform();
@@ -232,6 +236,42 @@ test('hosted access uses signed commands and the merchant-authenticated wallet',
     assert.deepEqual(await live.worker.tick(), {command:false, receipt:false});
     assert.equal(await rowCount('hosted_access_grants'), 2);
   });
+  await t.test('one live worker routes four links and preserves the TRON payer identity',async()=>{
+    const links = [
+      {linkId:randomUUID(),networkId:'eip155:8453',asset:'stable:USDC'},
+      {linkId:randomUUID(),networkId:'eip155:1',asset:'stable:USDC'},
+      {linkId:randomUUID(),networkId:'eip155:1',asset:'stable:USDT'},
+      {linkId:randomUUID(),networkId:'tron:728126428',asset:'stable:USDT'},
+    ];
+    let wallet;
+    const service = createHostedPass({...config,pool,links,scope:{...scope,environment:'live'},client:platform(),
+      getVerifiedWallet:async()=>wallet});
+    const tron = 'TJRabPrwbZy45sbavfcjinPJC18kjpRTv8';
+    const postCommand = async command => {
+      const message = event(command);
+      const body = Buffer.from(canonicalJson(message));
+      return service.webhook(new Request('http://localhost/live', {method:'POST',body,
+        headers:signWebhook(body,message.event_id,randomUUID(),Math.floor(Date.now()/1000),keyId,secret)}));
+    };
+    for (const link of links) {
+      const address=link.networkId.startsWith('tron:') ? tron : buyer;
+      const command=grant({environment:'live',payload:{link_id:link.linkId,product_ref:productRef},
+        target_ref:'wallet:'+link.networkId+':'+address});
+      const delivery=await postCommand(command);
+      assert.equal(delivery.status,200,link.networkId+' '+await delivery.text());
+      assert.deepEqual(await service.worker.tick(),{command:true,receipt:true});
+      wallet={network_id:link.networkId,address};
+      assert.equal((await service.access(new Request('http://localhost/access'))).status,200);
+    }
+    const tronLink = links[3];
+    const invalidAddress = tron.slice(0,-1)+'1';
+    assert.equal(walletAddress(tronLink.networkId,invalidAddress),null);
+    assert.equal((await postCommand(grant({environment:'live',payload:{link_id:tronLink.linkId,product_ref:productRef},
+      target_ref:'wallet:tron:728126428:'+invalidAddress}))).status,422);
+    wallet={network_id:tronLink.networkId,address:tron.toLowerCase()};
+    assert.equal((await service.access(new Request('http://localhost/access'))).status,403);
+  });
+
 });
 
 
@@ -253,13 +293,14 @@ test('one merchant handles the same reference in test and live and records each 
   const memberId = randomUUID();
   const checkoutOrigin = 'https://0to1pay.com';
 
-  function checkout(environment, network_id, amountAtomic) {
+  function checkout(environment, network_id, amountAtomic, asset='stable:USDC', ref=reference) {
+    const expected = checkoutRail(environment,network_id,asset);
     const payment_id = randomUUID(), session_id = randomUUID(), signingKey = randomBytes(32);
     const tenant = {...scope, environment};
     const checkout_url = checkoutOrigin + '/pay/' + session_id;
     const payment = {
-      ...tenant, payment_id, order_ref:reference, order_revision:1, customer_ref:'hosted:' + session_id,
-      price:{asset:'stable:USDC', scale:6, amount_atomic:amountAtomic}, allowed_connections:[randomUUID()],
+      ...tenant, payment_id, order_ref:ref, order_revision:1, customer_ref:'hosted:' + session_id,
+      price:{asset, scale:6, amount_atomic:amountAtomic}, allowed_connections:[randomUUID()],
       policy_ref:'digital_goods_standard_v1', lifecycle:'open', funding_status:'unfunded',
       verification:{status:'pending', basis:null, binding:'unbound', assurance:{kind:'none', reversible:true},
         checked_at:null, reason_codes:['AWAITING_PAYMENT']},
@@ -270,6 +311,10 @@ test('one merchant handles the same reference in test and live and records each 
       adjustments:[], expires_at:new Date(Date.now()+1800000).toISOString(), created_at:before, updated_at:before,
       resource_version:1,
     };
+    const receipt = {payment_id,availability:'available',confirmed_received:[{
+      network_id, asset:expected.chainAsset, symbol:expected.symbol, network_name:'Fixture',
+      scale:6, amount_atomic:amountAtomic, last_confirmed_at:before,
+    }]};
     let calls = 0;
     const apiKey = 'sp_' + environment + '_fixture';
     const client = new ZeroToOnePayClient({
@@ -281,28 +326,30 @@ test('one merchant handles the same reference in test and live and records each 
           calls++;
           assert.equal(init.method.toUpperCase(), 'POST');
           assert.deepEqual(JSON.parse(init.body), {
-            order_ref:reference, title:'Course pass', network_id, amount_atomic:amountAtomic,
+            order_ref:ref, title:'Course pass', network_id, amount_atomic:amountAtomic,
             locale:'zh-Hant',
-            ...(environment === 'live' && {asset:'stable:USDC'}),
+            ...(environment === 'live' && {asset}),
           });
-          assert.equal(init.headers['idempotency-key'], 'access-pass:' + reference);
-          return Response.json({payment_id, session_id, order_ref:reference, expires_at:payment.expires_at, checkout_url}, {status:201});
+          assert.equal(init.headers['idempotency-key'], 'access-pass:' + ref);
+          return Response.json({payment_id, session_id, order_ref:ref, expires_at:payment.expires_at, checkout_url}, {status:201});
         }
         assert.equal(init.method.toUpperCase(), 'GET');
+        if (url.pathname === '/v1/payments/' + payment_id + '/receipt') return Response.json(receipt);
         assert.equal(url.pathname, '/v1/payments/' + payment_id);
         return Response.json(payment);
       },
     });
     const service = createOrderPass({
       pool, scope:tenant, client, checkoutOrigin, title:'Course pass', amountAtomic,
+      ...(network_id === 'eip155:84532' || network_id === 'eip155:8453' ? {} : {networkId:network_id,asset}),
       keyId, secret:signingKey,
     });
-    const args = {reference, memberId, locale:'zh-Hant'};
+    const args = {reference:ref, memberId, locale:'zh-Hant'};
     return {
       start:() => service.start(args), access:() => service.access(args),
       accessAsOther:() => service.access({...args, memberId:randomUUID()}),
       startAsOther:() => service.start({...args, memberId:randomUUID()}),
-      successfulUrl:checkout_url, payment, callCount:() => calls,
+      successfulUrl:checkout_url, payment, receipt, callCount:() => calls,
       confirm() {
         payment.funding_status = 'funded';
         payment.verification = {status:'valid', basis:'canonical_chain', binding:'bound',
@@ -348,4 +395,31 @@ test('one merchant handles the same reference in test and live and records each 
   assert.ok(seen.rows.every(row => row.granted_at instanceof Date));
   assert.equal((await premature()).status, 204);
   assert.deepEqual((await pool.query('SELECT environment,granted_at FROM access_pass_orders ORDER BY environment')).rows, seen.rows);
+
+  for (const [environment,network,asset] of [
+    ['live','eip155:1','stable:USDC'], ['live','eip155:1','stable:USDT'], ['live','tron:728126428','stable:USDT'],
+    ['test','eip155:11155111','stable:USDC'], ['test','tron:3448148188','stable:USDT'],
+  ]) {
+    const order = checkout(environment, network, '12003456', asset, randomUUID());
+    assert.equal((await order.start()).status,200);
+    const deliver = order.confirm();
+    const original = order.receipt.confirmed_received[0];
+    for (const change of [
+      {network_id:'eip155:8453'}, {asset:original.asset.replace(/.$/,'x')},
+      {amount_atomic:'12003455'}, {amount_atomic:'12003457'}, {scale:18},
+    ]) {
+      order.receipt.confirmed_received = [{...original,...change}];
+      assert.notEqual((await deliver()).status,204);
+    }
+    order.payment.price.asset = asset === 'stable:USDT' ? 'stable:USDC' : 'stable:USDT';
+    order.receipt.confirmed_received = [original];
+    assert.notEqual((await deliver()).status,204);
+    order.payment.price.asset = asset;
+    assert.equal((await deliver()).status,204);
+    assert.deepEqual(await order.access(),{status:200,active:true});
+  }
+  assert.throws(()=>checkoutRail('live','eip155:1'),/explicitly/);
+  assert.throws(()=>checkoutRail('live','eip155:8453','stable:USDT'),/supported asset/);
+  assert.throws(()=>checkoutRail('test','tron:728126428','stable:USDT'),/environment/);
+
 });

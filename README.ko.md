@@ -1,10 +1,10 @@
-# Next.js에서 USDC로 유료 이용권 판매하기
+# Next.js에서 USDC·USDT로 유료 이용권 판매하기
 
 [English](README.md)
 
 구매자가 Base Sepolia에서 **0.01 테스트 USDC**를 보내면 회원 콘텐츠가 열리는 Next.js 예제입니다. 서버가 주문과 견적을 만들고, 0to1pay가 송금을 확인하면 가맹점 앱이 서명 웹훅을 받습니다. 워커가 원래 구매자에게 이용권 하나를 지급합니다. 새로고침하거나 같은 웹훅을 다시 받아도 하나로 유지됩니다.
 
-구매자가 이미 코인 지갑을 사용하는 서비스에서 결제 흐름을 시험할 수 있습니다. 현재 공개 베타에서는 테스트 토큰만 사용해 실제 판매 대금은 받을 수 없습니다. 해외 판매에 필요한 카드 결제, 판매 대행, 지갑 결제 방식은 별도 가이드에서 비교할 수 있습니다. [Next.js 해외 이용권 판매 방식 비교](https://0to1pay.com/guides/nextjs-access-pass-payments?lang=ko)
+구매자가 이미 코인 지갑을 사용하는 서비스에서 결제 흐름을 시험할 수 있습니다. 루트의 공개 데모는 Base Sepolia 테스트 토큰을 사용합니다. 실결제가 활성화된 프로젝트는 호스팅 예제를 통해 상품대금을 수취할 수 있습니다. 해외 판매에 필요한 카드 결제, 판매 대행, 지갑 결제 방식은 별도 가이드에서 비교할 수 있습니다. [Next.js 해외 이용권 판매 방식 비교](https://0to1pay.com/guides/nextjs-access-pass-payments?lang=ko)
 
 **내 앱에 구매 버튼만 붙이려면** 대시보드에서 상품 링크를 만들어 버튼에 연결하세요. 이 경로에서는 가맹점이 웹훅 서명을 검증한 뒤 `grant_access` 요청에 따라 결제한 지갑에 주문당 이용권 하나를 기록합니다. 회원 계정에서 이용권을 열 때는 지갑 소유를 확인하세요. 아래 Next.js 예제는 주문과 견적을 직접 만들고 자체 `grant_plan` 워커로 지급합니다. [호스팅 테스트 결제 링크 만들기](https://0to1pay.com/guides/hosted-payment-links?lang=ko) · [가맹점의 결제·이용권 검증 기록](docs/hosted-payment-link-receipt.md)
 
@@ -13,7 +13,7 @@
 
 코딩 도우미와 연동할 때는 결제 경로를 고르고 웹훅 재전달 후 이용권 한 개를 확인하는 [선택형 연동 지침](skills/0to1pay-access-pass/SKILL.md)을 참고하세요.
 
-같은 가맹점 앱에서 재사용 링크나 주문별 체크아웃으로 Base 테스트와 실결제를 받으려면 [호스팅 이용권 예제](examples/hosted-access-pass/README.ko.md)를 사용하세요.
+같은 가맹점 앱에서 재사용 링크나 주문별 체크아웃으로 테스트 결제와 Ethereum USDC·USDT, Base 네이티브 USDC, TRON USDT 실결제를 받으려면 [호스팅 이용권 예제](examples/hosted-access-pass/README.ko.md)를 사용하세요.
 
 ## 내 서비스에서 실행하기
 
@@ -53,10 +53,10 @@ Node.js 22.20 이상, 쓰기 가능한 PostgreSQL, 웹훅 원문을 전달할 �
 
 ## 요금과 지원 망
 
-베타는 실비 0원이며 테스트 토큰을 사용합니다. 무료 Sandbox 한도는 UTC 달력 월 기준 집계 요청 1,000회입니다. 새 결제의 기본 흐름은 주문 생성과 견적 생성에 각 1회를 사용합니다. 다른 집계 요청이 없으면 1,000회로 최대 500건을 시작할 수 있습니다. 유료 요금제는 프로젝트별 선불 소프트웨어 구독입니다. 이 예제에서는 Base Sepolia USDC를 사용합니다. 플랫폼은 Ethereum Sepolia USDC와 TRON Nile USDT도 지원합니다. [요금과 사용량](https://0to1pay.com/pricing?lang=ko)
+루트 데모에는 무료 Base Sepolia 테스트 토큰과 테스트 가스를 사용합니다. 무료 Sandbox 한도는 UTC 달력 월 기준 집계 요청 1,000회입니다. 새 결제의 기본 흐름은 주문 생성과 견적 생성에 각 1회를 사용합니다. 다른 집계 요청이 없으면 1,000회로 최대 500건을 시작할 수 있습니다. 유료 요금제는 프로젝트별 선불 소프트웨어 구독입니다. 이 예제에서는 Base Sepolia USDC를 사용합니다. 플랫폼은 Ethereum Sepolia USDC와 TRON Nile USDT도 지원합니다. [요금과 사용량](https://0to1pay.com/pricing?lang=ko)
 
 ## 소스와 라이선스
 
-테스트 앱의 초기 출처와 SHA-256은 영문 문서에 기록했습니다. 두 0to1pay SDK는 `3.1.2`, Next.js는 `16.4.6`, React와 React DOM은 `19.3.1`, pg는 `8.23.1`, viem은 `2.58.0`으로 고정했습니다. 현재 잠금 파일은 viem의 WebSocket 의존성으로 `ws@8.23.0`을 사용합니다. 영수증 판별과 결제 화면의 언어 처리는 `node --test test/*.test.mjs`로 확인할 수 있습니다. [웹사이트 다운로드](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [원본 SHA-256](README.md#source-and-license) · [의존성 목록](package.json)
+테스트 앱의 초기 출처와 SHA-256은 영문 문서에 기록했습니다. 두 0to1pay SDK는 `3.1.2`, Next.js는 `16.4.6`, React와 React DOM은 `19.3.1`, pg는 `8.23.1`, viem은 `2.58.0`으로 고정했습니다. 현재 잠금 파일은 viem의 WebSocket 의존성으로 `ws@8.23.0`을 사용합니다. 영수증 판별과 결제 화면의 언어 처리는 `node --test test/*.test.mjs`로 확인할 수 있습니다. [웹사이트 다운로드](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [원본 SHA-256](README.md#source-and-license) · [의존성 목록](package.json) 호스팅 예제의 두 SDK 버전은 `3.4.0`입니다.
 
 앱 코드는 MIT, 포함된 DM Sans 글꼴은 SIL Open Font License를 적용합니다. [앱 라이선스](LICENSE) · [글꼴 라이선스](app/fonts/DM-Sans-LICENSE.txt)

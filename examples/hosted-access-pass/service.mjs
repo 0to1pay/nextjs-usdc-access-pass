@@ -2,7 +2,8 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import pg from 'pg';
 import { ZeroToOnePayClient } from '@0to1pay/server-sdk';
-import { baseUsdcNetworks, createHostedPass, initializeHostedPass } from './merchant.mjs';
+import { createHostedPass, initializeHostedPass } from './merchant.mjs';
+import { baseUsdcNetworks } from './rails.mjs';
 import { createOrderPass, initializeOrderPass } from './order.mjs';
 
 function required(name) {
@@ -32,18 +33,26 @@ export function connectDatabase(environment = 'test') {
 
 export function configureHostedPass(pool, getVerifiedWallet, environment = 'test') {
   const stem = prefix(environment);
+  const catalog = process.env[stem + 'HOSTED_LINKS_JSON'];
   return createHostedPass({
     pool, ...project(environment),
     keyId:required(stem + 'WEBHOOK_KEY_ID'), secret:Buffer.from(required(stem + 'WEBHOOK_SECRET'), 'base64url'),
-    linkId:required(stem + 'HOSTED_LINK_ID'), productRef:required(stem + 'HOSTED_PRODUCT_REF'), getVerifiedWallet,
+    ...(catalog ? {links:JSON.parse(catalog)} : {linkId:required(stem + 'HOSTED_LINK_ID'),
+      networkId:process.env[stem + 'NETWORK_ID'] || undefined, asset:process.env[stem + 'ASSET'] || undefined}),
+    productRef:required(stem + 'HOSTED_PRODUCT_REF'), getVerifiedWallet,
   });
 }
 
-export function configureOrderPass(pool, environment = 'test') {
+export function configureOrderPass(pool, environment = 'test', rail) {
   const stem = prefix(environment);
+  const selected = rail ?? {
+    networkId:process.env[stem + 'NETWORK_ID'] || undefined,
+    asset:process.env[stem + 'ASSET'] || undefined,
+  };
   return createOrderPass({
     pool, ...project(environment),
     checkoutOrigin:'https://0to1pay.com',
+    networkId:selected.networkId, asset:selected.asset,
     title:required(stem + 'ORDER_TITLE'),
     amountAtomic:required(stem + 'ORDER_AMOUNT_ATOMIC'),
     // Use the signing key of the dedicated payment.decision_changed endpoint.
@@ -66,7 +75,7 @@ async function main(mode) {
       return;
     }
     const workers = pools
-      .filter(({environment}) => process.env[prefix(environment) + 'HOSTED_LINK_ID'])
+      .filter(({environment}) => process.env[prefix(environment) + 'HOSTED_LINK_ID'] || process.env[prefix(environment) + 'HOSTED_LINKS_JSON'])
       .map(({environment, pool}) => configureHostedPass(pool, async () => null, environment).worker);
     if (!workers.length) throw new Error('Configure a hosted payment link before starting the worker.');
     let running = true;

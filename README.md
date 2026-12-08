@@ -1,6 +1,6 @@
-# Sell access passes in Next.js with USDC
+# Sell access passes in Next.js with USDC or USDT
 
-이 Next.js 예제에서 이용권 결제를 직접 시험하려면 Base Sepolia 지갑에 0.01 테스트 USDC와 가스용 테스트 ETH가 필요합니다. 체인에서 송금이 확인되면 가맹점 앱이 서명된 웹훅을 받고, 워커가 주문당 이용권 한 개를 지급합니다. 테스트넷 전용이어서 실제 판매 대금은 받을 수 없습니다.
+이 Next.js 예제에서 이용권 결제를 직접 시험하려면 Base Sepolia 지갑에 0.01 테스트 USDC와 가스용 테스트 ETH가 필요합니다. 체인에서 송금이 확인되면 가맹점 앱이 서명된 웹훅을 받고, 워커가 주문당 이용권 한 개를 지급합니다. 루트의 공개 데모는 Base Sepolia 전용입니다. 실제 판매에는 아래 호스팅 예제를 사용하세요.
 
 [지갑 없이 완료된 주문의 송금 영수증 보기](https://base-sepolia.blockscout.com/tx/0xc68f0de5336ad234485529d939a4ac68242e00aaa013061c59189118df4500f5) · [결제 방식 비교](https://0to1pay.com/guides/nextjs-access-pass-payments?lang=ko) · [한국어 설치 가이드](README.ko.md#내-서비스에서-실행하기)
 
@@ -8,7 +8,7 @@
 
 Add paid access to a Next.js app. This testnet checkout lets a reader pay **0.01 test USDC on Base Sepolia** to unlock a members’ page. The Next.js server creates the order and quote. After 0to1pay confirms the transfer, a signed webhook arrives at your app and a worker grants the pass. Reloading the page or redelivering that webhook leaves the original purchase with one pass.
 
-This starter is for apps whose buyers already use a crypto wallet. The hosted beta uses test tokens and collects no real sales revenue. If you are choosing how to charge international customers, the payment guide compares wallet checkout with cards and merchant-of-record services. [Compare payment options for a Next.js access pass](https://0to1pay.com/guides/nextjs-access-pass-payments?lang=en)
+This starter is for apps whose buyers already use a crypto wallet. The root demo uses Base Sepolia test tokens. The hosted example supports live sales for eligible projects on enabled networks. If you are choosing how to charge international customers, the payment guide compares wallet checkout with cards and merchant-of-record services. [Compare payment options for a Next.js access pass](https://0to1pay.com/guides/nextjs-access-pass-payments?lang=en)
 
 **Want a hosted buy button?** Create a product link in the merchant dashboard and paste it into your app. On this path your webhook handler verifies the webhook signature, handles the `grant_access` action and stores one grant per order for the paying wallet. Verify wallet ownership before unlocking a user account. This starter’s custom checkout uses its own `grant_plan` worker. [Create a hosted test payment link](https://0to1pay.com/guides/hosted-payment-links?lang=en) · [Test merchant’s purchase and fulfillment receipt](docs/hosted-payment-link-receipt.md)
 
@@ -17,7 +17,7 @@ This starter is for apps whose buyers already use a crypto wallet. The hosted be
 
 For a coding assistant, the [optional integration instructions](skills/0to1pay-access-pass/SKILL.md) cover both checkout paths and how to verify one grant after webhook redelivery.
 
-Use the [hosted pass example](examples/hosted-access-pass/README.md) for concurrent test and live Base USDC sales, either with a reusable link or an order-specific checkout.
+Use the [hosted pass example](examples/hosted-access-pass/README.md) for test checkout alongside live Ethereum USDC or USDT, Base native USDC and TRON USDT, either with a reusable link or an order-specific checkout.
 
 ## Run your own checkout
 
@@ -57,10 +57,10 @@ If the wallet already sent USDC, reopen the same checkout and finish the proof f
 
 ## Cost and supported networks
 
-The hosted beta uses test tokens and has zero real-money cost. The free Sandbox includes 1,000 counted requests per UTC calendar month. A basic new checkout uses two counted requests (one order and one quote), so 1,000 requests cover up to 500 starts if nothing else consumes the allowance. Project plans are prepaid software subscriptions. This starter implements Base Sepolia USDC. The platform also supports Ethereum Sepolia USDC and TRON Nile USDT. [Pricing and usage](https://0to1pay.com/pricing?lang=en)
+The root demo uses free Base Sepolia test tokens and test gas. The free Sandbox includes 1,000 counted requests per UTC calendar month. A basic new checkout uses two counted requests (one order and one quote), so 1,000 requests cover up to 500 starts if nothing else consumes the allowance. Project plans are prepaid software subscriptions. This starter implements Base Sepolia USDC. The platform also supports Ethereum Sepolia USDC and TRON Nile USDT. [Pricing and usage](https://0to1pay.com/pricing?lang=en)
 
 ## Source and license
 
-The test application originated in the public example ZIP with SHA-256 `52a32549cb02e6e4a3c449e234386ab15a778b8ec4cc58cfda47ffa3d60292e4`. Both 0to1pay SDKs are pinned to `3.1.2`, Next.js to `16.4.6`, React and React DOM to `19.3.1`, pg to `8.23.1`, and viem to `2.58.0`. The current lockfile resolves viem’s WebSocket dependency to `ws@8.23.0`. Run `node --test test/*.test.mjs` to check receipt matching and the localized checkout. [Website download](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [Dependency manifest](package.json)
+The test application originated in the public example ZIP with SHA-256 `52a32549cb02e6e4a3c449e234386ab15a778b8ec4cc58cfda47ffa3d60292e4`. The hosted example pins both 0to1pay SDKs to `3.4.0`. The root demo pins both SDKs to `3.1.2`, Next.js to `16.4.6`, React and React DOM to `19.3.1`, pg to `8.23.1`, and viem to `2.58.0`. The current lockfile resolves viem’s WebSocket dependency to `ws@8.23.0`. Run `node --test test/*.test.mjs` to check receipt matching and the localized checkout. [Website download](https://0to1pay.com/examples/nextjs-base-usdc.zip) · [Dependency manifest](package.json)
 
 Application code is distributed under the MIT license. The bundled DM Sans font uses the SIL Open Font License. [Application license](LICENSE) · [Font license](app/fonts/DM-Sans-LICENSE.txt)

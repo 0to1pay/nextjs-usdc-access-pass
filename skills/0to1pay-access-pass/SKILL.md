@@ -5,7 +5,7 @@ description: Integrate a 0to1pay testnet payment link or SDK checkout into a Nex
 
 # 0to1pay access passes for Next.js
 
-Use this workflow for a wallet checkout prototype. The hosted beta accepts test tokens, so a merchant that needs to collect real revenue today needs a live payment provider. Buyers need a wallet, test tokens and test gas on the selected network.
+Use the root Base Sepolia demo for test USDC and test gas. For live sales, use the hosted example after the operator opens the selected network and the merchant has an active paid subscription and available receiving addresses. Buyers use Ethereum USDC or USDT, Base native USDC, or TRON USDT on the network fixed at order creation.
 
 ## Choose the checkout
 
